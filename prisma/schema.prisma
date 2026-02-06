@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DividendType {
+  regular
+  special
+}
+
+enum DataSourceKind {
+  mock
+  alpha_vantage
+}
+
+model Security {
+  ticker          String             @id
+  name            String
+  assetType       String
+  sector          String?
+  exchange        String?
+  currency        String             @default("USD")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  dividendEvents  DividendEvent[]
+  pricesDaily     PriceDaily[]
+  holdings        UserHolding[]
+  popularity      PopularityMetric?
+  providerCaches  ProviderCache[]
+}
+
+model UserHolding {
+  id        String   @id @default(cuid())
+  userId    String
+  ticker    String
+  quantity  Decimal  @db.Decimal(18, 4)
+  avgCost   Decimal  @db.Decimal(18, 4)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  security Security @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+
+  @@unique([userId, ticker])
+  @@index([userId])
+}
+
+model DividendEvent {
+  id           String       @id @default(cuid())
+  ticker       String
+  declaredDate DateTime?
+  exDate       DateTime?
+  recordDate   DateTime?
+  payDate      DateTime?
+  amount       Decimal      @db.Decimal(18, 6)
+  type         DividendType @default(regular)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  security Security @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+
+  @@index([ticker, payDate])
+}
+
+model PriceDaily {
+  id        String   @id @default(cuid())
+  ticker    String
+  date      DateTime
+  close     Decimal  @db.Decimal(18, 6)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  security Security @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+
+  @@unique([ticker, date])
+}
+
+model ProviderCache {
+  id          String         @id @default(cuid())
+  ticker      String
+  source      DataSourceKind
+  payloadType String
+  payloadJson Json
+  fetchedAt   DateTime
+  expiresAt   DateTime
+
+  security Security @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+
+  @@unique([ticker, source, payloadType])
+}
+
+model PopularityMetric {
+  ticker          String   @id
+  watchlistAdds7d Int      @default(0)
+  pageViews7d     Int      @default(0)
+  score           Decimal  @db.Decimal(18, 4)
+  updatedAt       DateTime @updatedAt
+
+  security Security @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+}

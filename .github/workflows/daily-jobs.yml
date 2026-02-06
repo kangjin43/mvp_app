@@ -1,0 +1,17 @@
+name: Daily dividend jobs
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  run-jobs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger popularity update
+        run: |
+          curl -sS -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_BASE_URL }}/api/cron/popularity"
+      - name: Trigger alert mail
+        run: |
+          curl -sS -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_BASE_URL }}/api/cron/alerts"
